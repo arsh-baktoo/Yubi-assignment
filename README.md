@@ -28,7 +28,7 @@ Problem Statement 1: Deterministic, high-throughput fixed-income pricing engine 
 
 ## Architectural Execution Flow
 
-1. Market Data & Bootstrapping (`curves.py`): Sequentially bootstraps discount factors $D(t)$ from T-bill/zero quotes and par bonds, fits a smooth Nelson-Siegel-Svensson curve, and supports parallel and triangular tent key-rate shocks.
+1. Market Data & Bootstrapping (`curves.py`): Sequentially bootstraps discount factors D(t) from T-bill/zero quotes and par bonds, fits a smooth Nelson-Siegel-Svensson curve, and supports parallel and triangular tent key-rate shocks.
 2. Schedule & Convention Engine (`conventions.py`, `schedule.py`): Generates exact `Decimal` cash-flow schedules across `ACT/360`, `ACT/365F`, `ACT/ACT_ISDA`, `ACT/ACT_ICMA`, `30/360_US`, `30E/360`, and `30E/360_ISDA`, handling short/long stubs, EOM rules, holiday calendars, step-up coupons, principal amortization, capped/floored FRNs, and ex-dividend windows.
 3. Dual-Precision Pricing & OAS (`pricing.py`):
    - `ExactBondPricer`: 50-digit `Decimal` reference engine guaranteeing deterministic parity.
