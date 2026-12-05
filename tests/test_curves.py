@@ -21,11 +21,9 @@ def test_bootstrap_recovers_par_bonds_exactly() -> None:
     ]
     curve = bootstrap_curve(ref, quotes, interpolation=InterpolationMethod.LOG_LINEAR_DF)
 
-    # Verify T-bill discount factors
     assert abs(curve.discount_factor(0.25) - 1.0 / (1.0 + 0.050 * 0.25)) < 1e-12
     assert abs(curve.discount_factor(0.50) - 1.0 / (1.0 + 0.052 * 0.50)) < 1e-12
 
-    # Verify every par bond prices back to 1.000000000000 on the bootstrapped curve
     for q in quotes:
         if q.quote_type == "PAR_BOND":
             n = round(q.tenor_years * q.frequency)
@@ -36,7 +34,6 @@ def test_bootstrap_recovers_par_bonds_exactly() -> None:
                 pv += cf * curve.discount_factor(k * dt)
             assert abs(pv - 1.0) < 1e-10
 
-    # Verify positive forward rates across curve
     grid = np.linspace(0.1, 10.0, 50)
     for t1, t2 in zip(grid[:-1], grid[1:]):
         assert curve.forward_rate(float(t1), float(t2)) > 0.0
@@ -53,7 +50,6 @@ def test_parallel_and_key_rate_tent_shifts() -> None:
     shifted = curve.shift(25.0)
     assert abs((shifted.zero_rate(5.0) - curve.zero_rate(5.0)) - 0.0025) < 1e-12
 
-    # Key-rate tent shifts across all keys must sum to parallel shift
     keys = (1.0, 5.0, 10.0)
     sum_delta_r = sum(curve.key_rate_shift(k, 10.0, keys).zero_rate(3.0) - curve.zero_rate(3.0) for k in keys)
     assert abs(sum_delta_r - 0.0010) < 1e-11

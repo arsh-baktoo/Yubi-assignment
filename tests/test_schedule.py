@@ -15,7 +15,6 @@ from bond_engine.schedule import compute_accrued_interest, generate_cash_flows
 
 
 def test_short_and_long_first_stubs() -> None:
-    # Maturity 2028-06-30, Semi-Annual, Issue 2025-04-15 -> regular dates backward: 25-06-30, 25-12-31...
     short_stub_bond = BondTermSheet(
         bond_id="STUB-SHORT",
         issue_date=date(2025, 4, 15),
@@ -83,8 +82,8 @@ def test_frn_cap_and_floor_clipping() -> None:
         cap_rate=Decimal("0.09"),
     )
     fixings = {
-        date(2025, 1, 15): Decimal("0.03"),  # 0.03 + 0.015 = 0.045 -> clipped to floor 0.06
-        date(2025, 7, 15): Decimal("0.09"),  # 0.09 + 0.015 = 0.105 -> clipped to cap 0.09
+        date(2025, 1, 15): Decimal("0.03"),
+        date(2025, 7, 15): Decimal("0.09"),
     }
     cfs = generate_cash_flows(bond, floating_index_rates=fixings)
     assert cfs[0].coupon_rate == Decimal("0.06")
@@ -101,7 +100,6 @@ def test_ex_dividend_negative_accrued_interest() -> None:
         day_count=DayCountConvention.ACT_365F,
         ex_dividend_days=7,
     )
-    # 3 days before 2026-07-15 coupon date -> strictly inside 7-day ex-div window
     settle_ex = date(2026, 7, 12)
     cfs = generate_cash_flows(bond, settlement_date=settle_ex)
     ai = compute_accrued_interest(bond, settle_ex, cash_flows=cfs)

@@ -31,11 +31,9 @@ def _compute_period_exponents_decimal(
     comp_freq = term_sheet.effective_compounding_frequency
     freq_dec = Decimal(comp_freq)
 
-    # Check if regular periodic schedule matches street convention cleanly
     exponents: list[Decimal] = []
     for idx, cf in enumerate(future_cfs):
         if cf.accrual_start <= settlement_date < cf.accrual_end:
-            # First active coupon period: fractional stub/accrual remaining
             if term_sheet.frequency != Frequency.ZERO and comp_freq == term_sheet.frequency.value:
                 rem_alpha = year_fraction(
                     settlement_date,
@@ -87,7 +85,6 @@ class ExactBondPricer:
             if cf.payment_date <= settlement_date:
                 continue
             if cf.is_ex_dividend:
-                # Buyer receives principal (if any) but forfeits coupon
                 if cf.principal_amount > Decimal("0"):
                     out.append(
                         CashFlow(
@@ -258,7 +255,6 @@ class ExactBondPricer:
         amounts = np.array([float(cf.total_amount) for cf in future_cfs], dtype=np.float64)
         m = float(term_sheet.effective_compounding_frequency)
 
-        # Safeguarded Newton-Raphson starting from coupon rate
         y = float(term_sheet.coupon_rate) if term_sheet.coupon_rate > 0 else 0.05
         lo, hi = -m + 1e-4, 5.0
 
@@ -281,7 +277,6 @@ class ExactBondPricer:
                 return y_next
             y = y_next
 
-        # Guaranteed fallback via Brent's method
         def objective(rate: float) -> float:
             b = 1.0 + rate / m
             return float(np.dot(amounts, b ** (-exponents))) - target_dirty
@@ -359,8 +354,6 @@ class ExactBondPricer:
         for entry in term_sheet.call_put_schedule:
             if entry.exercise_date <= settlement_date or entry.exercise_date >= term_sheet.maturity_date:
                 continue
-            # Truncate schedule at exercise_date: coupons accrue on original face_value,
-            # while principal redemption equals strike_price * face_scale.
             opt_cfs: list[CashFlow] = []
             for cf in full_schedule:
                 if cf.payment_date <= settlement_date:
@@ -389,7 +382,6 @@ class ExactBondPricer:
                         )
                     )
                 else:
-                    # Partial period up to exercise_date
                     stub_alpha = year_fraction(
                         cf.accrual_start,
                         entry.exercise_date,
@@ -582,7 +574,6 @@ class VectorizedBatchPricer:
             y_next = np.clip(y[rem_idx] - step, -m[rem_idx] + 0.01, 5.0)
             y[rem_idx] = y_next
 
-        # Scalar Brent fallback for any unconverged pathological bonds
         if np.any(active):
             for i in np.where(active)[0]:
                 mi = m[i]
@@ -627,7 +618,6 @@ class BinomialOASPricer:
         t_settle = curve.time_from_date(settlement_date)
         df_settle = curve.discount_factor(t_settle)
 
-        # Calibrate Ho-Lee drift theta_k so risk-neutral zero-coupon bonds match curve
         dfs = np.array(
             [curve.discount_factor(t_settle + k * dt) / df_settle for k in range(n_steps + 1)],
             dtype=np.float64,
@@ -635,14 +625,11 @@ class BinomialOASPricer:
         sig = self.volatility
         sqrt_dt = math.sqrt(dt)
 
-        # Build short-rate lattice r[k, j] for step k=0..n_steps-1, node j=0..k
-        # Forward calibration using Arrow-Debreu state prices Q[k, j]
         rates: list[np.ndarray] = []
         q_state = np.array([1.0], dtype=np.float64)
 
         for k in range(n_steps):
             target_df = dfs[k + 1]
-            # At step k, r(k, j) = m_k + (2*j - k) * sig * sqrt_dt
             offsets = np.array([(2 * j - k) * sig * sqrt_dt for j in range(k + 1)], dtype=np.float64)
 
             def df_err(m_k: float) -> float:
@@ -653,14 +640,12 @@ class BinomialOASPricer:
             r_k = m_k + offsets
             rates.append(r_k)
 
-            # Advance Arrow-Debreu prices
             next_q = np.zeros(k + 2, dtype=np.float64)
             step_disc = q_state * np.exp(-r_k * dt)
             next_q[:-1] += 0.5 * step_disc
             next_q[1:] += 0.5 * step_disc
             q_state = next_q
 
-        # Map cash flows and exercise dates to nearest lattice steps
         schedule = generate_cash_flows(term_sheet, settlement_date=settlement_date)
         step_cf = np.zeros(n_steps + 1, dtype=np.float64)
         for cf in schedule:
@@ -685,7 +670,6 @@ class BinomialOASPricer:
             else:
                 put_strikes[step_idx] = max(put_strikes.get(step_idx, 0.0), dirty_strike)
 
-        # Backward induction with option exercise boundaries
         values = np.full(n_steps + 1, step_cf[n_steps], dtype=np.float64)
         for k in range(n_steps - 1, -1, -1):
             disc = np.exp(-(rates[k] + oas) * dt)

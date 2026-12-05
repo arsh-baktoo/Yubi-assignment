@@ -21,10 +21,10 @@ class MarketQuote:
     """Observed market instrument quote for curve bootstrapping."""
 
     tenor_years: float
-    quote_type: str  # "ZERO", "TBILL", "PAR_BOND"
-    rate: float  # annualized rate (decimal, e.g., 0.065 for 6.5%)
+    quote_type: str
+    rate: float
     frequency: int = 2
-    compounding: str = "CONTINUOUS"  # "SIMPLE", "PERIODIC", "CONTINUOUS"
+    compounding: str = "CONTINUOUS"
 
 
 class YieldCurve:
@@ -57,7 +57,6 @@ class YieldCurve:
         elif abs(pairs[0][1] - 1.0) > 1e-12:
             raise ValueError("Discount factor at t=0 must equal 1.0")
 
-        # Validate strictly increasing tenors
         for i in range(1, len(pairs)):
             if pairs[i][0] <= pairs[i - 1][0]:
                 raise ValueError(f"Duplicate or non-increasing tenor at {pairs[i][0]}")
@@ -69,7 +68,6 @@ class YieldCurve:
         self.dfs = np.array([p[1] for p in pairs], dtype=np.float64)
         self.log_dfs = np.log(self.dfs)
 
-        # Compute continuously compounded zero rates for t > 0; extrapolate flat at t=0
         zeros = np.zeros_like(self.tenors)
         if len(self.tenors) > 1:
             zeros[1:] = -self.log_dfs[1:] / self.tenors[1:]
@@ -112,7 +110,6 @@ class YieldCurve:
             InterpolationMethod.LOG_LINEAR_DF,
             InterpolationMethod.FLAT_FORWARD,
         ):
-            # Linear interpolation of log(DF); flat forward extrapolation past last pillar
             log_df = np.interp(tp, self.tenors, self.log_dfs)
             beyond = tp > self.tenors[-1]
             if np.any(beyond):
@@ -169,7 +166,6 @@ class YieldCurve:
             w = (t - t0) / (t1 - t0)
             return (l0 + w * (l1 - l0)).exp()
 
-        # Fallback for spline/linear-zero using exact Decimal exp of zero rate
         r = Decimal(str(self.zero_rate(float(t))))
         return (-r * t).exp()
 
@@ -214,7 +210,6 @@ class YieldCurve:
         idx = sorted_keys.index(key_tenor)
         dy = bps * 1e-4
 
-        # Evaluate original curve on dense union of pillars and key_tenors for accurate tent support
         union_tenors = np.unique(np.concatenate([self.tenors, np.array(sorted_keys, dtype=np.float64)]))
         base_dfs = self.discount_factors(union_tenors)
 
@@ -277,17 +272,14 @@ def bootstrap_curve(
         elif q_type in ("PAR_BOND", "SWAP"):
             freq = max(1, q.frequency)
             dt = 1.0 / freq
-            # Payment grid back from T in steps of dt
             n_pay = max(1, round(t * freq))
             pay_times = [t - (n_pay - k) * dt for k in range(1, n_pay + 1)]
             pay_times = [pt for pt in pay_times if pt > 1e-9]
             if abs(pay_times[-1] - t) > 1e-9:
                 pay_times.append(t)
 
-            # Build temporary curve from already bootstrapped pillars
             known_curve = YieldCurve(reference_date, tenors, dfs, interpolation=interpolation, day_count=day_count)
 
-            # Solve D(T) so par bond prices at 1.0 (handle cases where intermediate coupons > prev max tenor)
             def par_residual(df_t: float) -> float:
                 if df_t <= 0.0:
                     return 1e6

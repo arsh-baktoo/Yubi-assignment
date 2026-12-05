@@ -53,7 +53,6 @@ def test_order_book_and_yield_elasticity_chain_rule() -> None:
     engine = BookbuildingClearingEngine()
     res = engine.clear_issuance(bond, ref, ob, target_quantity=350.0)
 
-    # At 350 target: 100@102 + 150@101 + 200@100 = 450 >= 350 -> clears at 100.0
     assert res.clearing_price == 100.0
     assert res.cleared_quantity == 450.0
     assert res.price_elasticity <= 0.0

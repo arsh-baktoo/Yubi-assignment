@@ -66,7 +66,6 @@ def analytical_duration_convexity(
     mod_dur = mac_dur / base
     convexity = float(np.sum(times_years * (times_years + 1.0 / m) * pvs) / (dirty * base * base))
 
-    # Exact central-difference DV01 (per 1 bp = 0.0001 yield shift)
     dy = 1e-4
     p_up = float(np.sum(amounts * ((1.0 + (ytm + dy) / m) ** (-exponents))))
     p_dn = float(np.sum(amounts * ((1.0 + (ytm - dy) / m) ** (-exponents))))

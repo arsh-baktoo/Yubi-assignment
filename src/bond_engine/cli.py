@@ -145,7 +145,6 @@ def run_end_to_end(json_out: str | None = None) -> dict[str, object]:
     """Execute the full Yubi Bond Pricing Engine pipeline on sample market data."""
     settlement, bonds, frn_fixings = build_sample_portfolio()
 
-    # 1. Bootstrap sovereign zero/discount curve from money-market + par bond quotes
     quotes = [
         MarketQuote(0.25, "TBILL", 0.0615, compounding="SIMPLE"),
         MarketQuote(0.50, "TBILL", 0.0625, compounding="SIMPLE"),
@@ -180,7 +179,6 @@ def run_end_to_end(json_out: str | None = None) -> dict[str, object]:
         f"beta2={nss.beta2:.4f}, tau1={nss.tau1:.2f}y"
     )
 
-    # 2. Value heterogeneous bond portfolio
     oas_pricer = BinomialOASPricer(steps_per_year=12, volatility=0.011)
     print("\n--- Portfolio Valuation & Risk Analytics (Spread = +65 bps over Sovereign) ---")
     header = (
@@ -200,7 +198,6 @@ def run_end_to_end(json_out: str | None = None) -> dict[str, object]:
             floating_index_rates=frn_fixings if bond.floating_spread is not None else None,
             oas_pricer=oas_pricer if bond.call_put_schedule else None,
         )
-        # If callable, also compute OAS at the straight+65bps curve price for illustration
         ytw_str = f"{res.ytw*100:6.3f}%" if res.ytw is not None else "   N/A "
         print(
             f"{res.bond_id:<18} {float(res.clean_price):9.4f} {float(res.dirty_price):9.4f} "
@@ -223,14 +220,13 @@ def run_end_to_end(json_out: str | None = None) -> dict[str, object]:
             }
         )
 
-    # 3. Price Elasticity of Demand & Primary Bookbuilding Clearing
-    target_bond = bonds[2]  # YUBI-STEPUP-2030
+    target_bond = bonds[2]
     observed_prices = [98.0, 99.0, 100.0, 101.0, 102.0, 103.0]
-    observed_demand = [680.0, 615.0, 520.0, 395.0, 265.0, 155.0]  # INR Cr
+    observed_demand = [680.0, 615.0, 520.0, 395.0, 265.0, 155.0]
     logit_model = LogitBookbuildingDemandModel.fit(observed_prices, observed_demand)
 
     clearing_engine = BookbuildingClearingEngine()
-    target_issuance = 450.0  # INR Cr
+    target_issuance = 450.0
     clearing = clearing_engine.clear_issuance(target_bond, settlement, logit_model, target_issuance)
     shocks = clearing_engine.demand_shock_analysis(target_bond, settlement, logit_model, target_issuance)
 
@@ -265,7 +261,6 @@ def run_end_to_end(json_out: str | None = None) -> dict[str, object]:
         for m, r in shocks
     ))
 
-    # 4. Quantitative Benchmark & Parity Verification
     bench = run_benchmark(n_bonds=10_000, scalar_sample=250)
     print("\n--- Dual-Precision Parity & High-Throughput Benchmark (10,000 Bonds) ---")
     print(

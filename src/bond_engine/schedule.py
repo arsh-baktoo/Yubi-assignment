@@ -31,7 +31,6 @@ def _generate_unadjusted_dates(term_sheet: BondTermSheet) -> list[tuple[date, bo
 
     months = 12 // term_sheet.frequency.value
 
-    # Handle explicit front/back stub anchor dates if supplied
     if term_sheet.first_coupon_date is not None and term_sheet.penultimate_coupon_date is not None:
         dates: list[tuple[date, bool]] = [(issue, False)]
         first_c = term_sheet.first_coupon_date
@@ -81,7 +80,6 @@ def _generate_unadjusted_dates(term_sheet: BondTermSheet) -> list[tuple[date, bo
         rev.reverse()
         return rev
 
-    # Standard backward/forward schedule generation based on StubType
     if term_sheet.stub_type in (StubType.NONE, StubType.SHORT_FIRST, StubType.LONG_FIRST):
         anchor_eom = term_sheet.eom_rule and is_end_of_month(maturity)
         rev_dates: list[date] = [maturity]
@@ -98,9 +96,7 @@ def _generate_unadjusted_dates(term_sheet: BondTermSheet) -> list[tuple[date, bo
             ordered = list(reversed(rev_dates))
             return [(d, False) for d in ordered]
 
-        # Regular grid does not hit issue_date exactly
         if term_sheet.stub_type == StubType.LONG_FIRST and len(rev_dates) >= 2:
-            # Merge the first partial stub into the following full period
             rev_dates.pop()
             rev_dates.append(issue)
             ordered = list(reversed(rev_dates))
@@ -110,7 +106,6 @@ def _generate_unadjusted_dates(term_sheet: BondTermSheet) -> list[tuple[date, bo
         ordered = list(reversed(rev_dates))
         return [(ordered[0], False), (ordered[1], True)] + [(d, False) for d in ordered[2:]]
 
-    # Forward generation for SHORT_LAST / LONG_LAST
     anchor_eom = term_sheet.eom_rule and is_end_of_month(issue)
     fwd_dates: list[date] = [issue]
     cur = issue
@@ -142,7 +137,6 @@ def _resolve_coupon_rate(
     if term_sheet.floating_spread is not None:
         base_rate = term_sheet.coupon_rate
         if floating_index_rates:
-            # Use latest known index fixing on or before accrual_start
             eligible = [d for d in floating_index_rates if d <= accrual_start]
             if eligible:
                 base_rate = floating_index_rates[max(eligible)]
@@ -175,7 +169,6 @@ def generate_cash_flows(
     boundaries = _generate_unadjusted_dates(term_sheet)
     freq_val = term_sheet.frequency.value
 
-    # Map amortization schedule onto payment dates (or closest matching period end)
     amort_by_date: dict[date, Decimal] = {}
     for entry in term_sheet.amortization_schedule:
         amort_by_date[entry.payment_date] = (
@@ -193,7 +186,6 @@ def generate_cash_flows(
 
         pay_date = cal.adjust(unadj_end, term_sheet.business_day_convention)
 
-        # Determine reference period for ACT/ACT_ICMA when stub is present
         ref_start: date | None = None
         ref_end: date | None = None
         if freq_val > 0:
@@ -221,7 +213,6 @@ def generate_cash_flows(
         rate = _resolve_coupon_rate(term_sheet, unadj_start, floating_index_rates)
         coupon_amount = remaining_notional * rate * alpha
 
-        # Principal repayment: explicit amortization or remaining notional at maturity
         amort_frac = amort_by_date.get(unadj_end, Decimal("0"))
         if amort_frac == Decimal("0") and pay_date != unadj_end:
             amort_frac = amort_by_date.get(pay_date, Decimal("0"))
@@ -288,7 +279,6 @@ def compute_accrued_interest(
                 ref_end = cf.accrual_end
 
             if cf.is_ex_dividend:
-                # Ex-dividend: buyer foregoes next coupon, so AI is negative for remaining fraction
                 rem_alpha = year_fraction(
                     settlement_date,
                     cf.accrual_end,

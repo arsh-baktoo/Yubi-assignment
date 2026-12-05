@@ -82,7 +82,6 @@ def run_benchmark(n_bonds: int = 10_000, scalar_sample: int = 250) -> BenchmarkR
     exact = ExactBondPricer()
     vec = VectorizedBatchPricer()
 
-    # 1. Exact Decimal scalar latency distribution on scalar_sample bonds
     scalar_latencies_us: list[float] = []
     exact_clean_prices: list[float] = []
     for b, y in zip(bonds[:scalar_sample], yields[:scalar_sample]):
@@ -99,16 +98,13 @@ def run_benchmark(n_bonds: int = 10_000, scalar_sample: int = 250) -> BenchmarkR
     exact_total_s = float(np.sum(lat_arr)) / 1e6
     exact_tps = scalar_sample / max(1e-9, exact_total_s)
 
-    # 2. Vectorized packing + batch pricing + batch YTM solving
     t_pack_0 = time.perf_counter()
     packed = vec.pack_portfolio(bonds, settlement)
     t_pack_1 = time.perf_counter()
     pack_ms = (t_pack_1 - t_pack_0) * 1000.0
 
-    # Warmup single pass
     _ = vec.price_packed_from_yields(packed, yields)
 
-    # Measure batch pricing over 5 repeats and take median
     price_times_ms: list[float] = []
     clean_vec = np.empty(n_bonds, dtype=np.float64)
     for _ in range(5):
@@ -119,14 +115,12 @@ def run_benchmark(n_bonds: int = 10_000, scalar_sample: int = 250) -> BenchmarkR
     vec_price_ms = float(np.median(price_times_ms))
     vec_price_tps = n_bonds / max(1e-9, vec_price_ms / 1000.0)
 
-    # Measure batch YTM solver
     t_ytm_0 = time.perf_counter()
     solved_yields = vec.solve_ytm_batch(packed, clean_vec)
     t_ytm_1 = time.perf_counter()
     vec_ytm_ms = (t_ytm_1 - t_ytm_0) * 1000.0
     vec_ytm_tps = n_bonds / max(1e-9, vec_ytm_ms / 1000.0)
 
-    # Verify numerical parity against ExactBondPricer & YTM round-trip
     parity_diff = float(np.max(np.abs(clean_vec[:scalar_sample] - np.array(exact_clean_prices))))
     ytm_roundtrip_err = float(np.max(np.abs(solved_yields - yields)))
 

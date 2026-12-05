@@ -25,7 +25,6 @@ def test_zero_coupon_macaulay_duration_equals_maturity() -> None:
         day_count=DayCountConvention.ACT_365F,
     )
     ana = analytical_duration_convexity(zcb, ref, ytm=0.07)
-    # 5 years + 1 leap day (2028) = 1826 / 365
     expected_years = (date(2031, 6, 15) - ref).days / 365.0
     assert abs(ana["macaulay_duration"] - expected_years) < 1e-6
 

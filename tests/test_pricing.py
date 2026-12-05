@@ -103,7 +103,6 @@ def test_callable_and_putable_option_bounds_and_ytw() -> None:
     assert p_call <= p_straight + 1e-9
     assert p_straight <= p_put + 1e-9
 
-    # Premium callable bond must have YTW <= YTM
     exact = ExactBondPricer()
     ytm = exact.solve_ytm(callable_b, ref, Decimal("106.50"))
     ytw, ex_yields = exact.solve_ytw(callable_b, ref, Decimal("106.50"))

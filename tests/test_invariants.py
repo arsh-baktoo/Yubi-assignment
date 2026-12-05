@@ -67,26 +67,21 @@ def test_price_yield_monotonicity_convexity_and_parity(
     pricer = ExactBondPricer()
     vec = VectorizedBatchPricer()
 
-    # Invariant 1: Conservation of Principal
     cfs = generate_cash_flows(bond, settlement_date=settlement)
     assert sum((cf.principal_amount for cf in cfs), Decimal("0")) == bond.face_value
 
-    # Invariant 2: Clean-Dirty-Accrued Accounting Identity & Determinism
     c1_a, d1_a, ai_a = pricer.clean_price_from_yield(bond, settlement, y1)
     c1_b, d1_b, ai_b = pricer.clean_price_from_yield(bond, settlement, y1)
     assert c1_a == c1_b and d1_a == d1_b and ai_a == ai_b
     assert abs((d1_a - ai_a) - c1_a) < Decimal("1e-20")
     assert ai_a == compute_accrued_interest(bond, settlement, cash_flows=cfs)
 
-    # Invariant 3: Strict Price-Yield Monotonicity (Zero-Arbitrage)
     d2 = pricer.dirty_price_from_yield(bond, settlement, y2)
     assert d1_a > d2 > Decimal("0")
 
-    # Invariant 4: Strict Positive Convexity of Straight Bonds (Jensen's Inequality)
     d_mid = pricer.dirty_price_from_yield(bond, settlement, y_mid)
     assert d_mid < Decimal("0.5") * (d1_a + d2)
 
-    # Invariant 5: Exact Decimal vs Vectorized NumPy Parity & YTM Round-Trip
     packed = vec.pack_portfolio([bond], settlement)
     clean_v, dirty_v = vec.price_packed_from_yields(packed, np.array([y1], dtype=np.float64))
     assert abs(float(c1_a) - clean_v[0]) < 1e-9

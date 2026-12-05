@@ -97,7 +97,7 @@ class CallPutScheduleEntry:
     """Embedded call or put exercise window entry."""
 
     exercise_date: date
-    strike_price: Decimal  # clean strike per 100 face value
+    strike_price: Decimal
     option_type: OptionType
 
     def __post_init__(self) -> None:

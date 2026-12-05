@@ -30,7 +30,7 @@ class BidLevel:
 
     investor_id: str
     bid_price: float
-    quantity: float  # notional / units demanded at or below bid_price
+    quantity: float
 
     def __post_init__(self) -> None:
         if self.bid_price <= 0.0:
@@ -59,7 +59,7 @@ class IsoelasticDemandModel:
 
     base_price: float
     base_quantity: float
-    elasticity: float  # strictly negative
+    elasticity: float
 
     def __post_init__(self) -> None:
         if self.base_price <= 0.0:
@@ -112,7 +112,7 @@ class IsoelasticDemandModel:
         p0 = float(np.median(p))
         x = log_p - math.log(p0)
         slope, intercept = np.polyfit(x, log_q, 1)
-        slope = min(float(slope), -1e-6)  # Enforce Law of Demand (dQ/dP < 0)
+        slope = min(float(slope), -1e-6)
         q0 = math.exp(float(intercept))
         return cls(base_price=p0, base_quantity=q0, elasticity=slope)
 
@@ -123,7 +123,7 @@ class LogitBookbuildingDemandModel:
 
     max_quantity: float
     midpoint_price: float
-    scale: float  # price dispersion > 0
+    scale: float
 
     def __post_init__(self) -> None:
         if self.max_quantity <= 0.0:
@@ -156,7 +156,6 @@ class LogitBookbuildingDemandModel:
         """Find revenue-maximizing issuance price P* where point elasticity approaches -1."""
 
         def foc(price: float) -> float:
-            # First-order condition for max P * Q(P): 1 + epsilon(P) = 0
             return 1.0 + self.point_elasticity(price)
 
         p_star = float(brentq(foc, min_price, max_price, xtol=1e-10))
@@ -192,18 +191,15 @@ class OrderBookDemandCurve:
     def __init__(self, bids: Sequence[BidLevel]) -> None:
         if not bids:
             raise ValueError("OrderBookDemandCurve requires at least one bid")
-        # Group bids at identical prices
         by_price: dict[float, float] = {}
         for b in bids:
             by_price[b.bid_price] = by_price.get(b.bid_price, 0.0) + b.quantity
 
         self.price_levels = np.array(sorted(by_price.keys()), dtype=np.float64)
         level_qty = np.array([by_price[p] for p in self.price_levels], dtype=np.float64)
-        # Cumulative demand at price P = sum of bids >= P
         self.cum_quantities = np.cumsum(level_qty[::-1])[::-1]
         self.total_demand = float(self.cum_quantities[0])
 
-        # Build monotone PCHIP interpolator across distinct cumulative points
         self._pchip: PchipInterpolator | None = None
         if len(self.price_levels) >= 2:
             self._pchip = PchipInterpolator(self.price_levels, self.cum_quantities, extrapolate=False)
@@ -243,7 +239,6 @@ class OrderBookDemandCurve:
             raise ValueError(
                 f"Insufficient demand ({self.total_demand}) to clear target_quantity ({target_quantity})"
             )
-        # Since cum_quantities is descending, find last index where cum_qty >= target_quantity
         eligible = np.where(self.cum_quantities >= target_quantity - 1e-12)[0]
         return float(self.price_levels[eligible[-1]])
 
@@ -269,8 +264,6 @@ class BookbuildingClearingEngine:
 
         ana = analytical_duration_convexity(term_sheet, settlement_date, y_clear)
         mod_dur = ana["modified_duration"]
-        # Chain rule: eps_y = (dQ/Q)/(dy/y) = eps_P * (y / P) * (dP / dy) ≈ -eps_P * y * D_mod
-        # Using exact dirty-to-clean price ratio for accuracy
         _, dirty, _ = self.pricer.clean_price_from_yield(term_sheet, settlement_date, y_clear)
         eps_y = -eps_p * y_clear * mod_dur * (float(dirty) / max(1e-9, p_clear))
 

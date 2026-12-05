@@ -8,7 +8,6 @@ from decimal import Decimal, getcontext
 
 from bond_engine.models import BusinessDayConvention, DayCountConvention
 
-# Ensure 50-digit internal precision so final Decimal outputs rounded to 12+ places are exact
 getcontext().prec = 50
 
 
@@ -48,7 +47,7 @@ class HolidayCalendar:
         self.holidays: frozenset[date] = frozenset(holidays or ())
 
     def is_weekend(self, d: date) -> bool:
-        return d.weekday() >= 5  # Saturday=5, Sunday=6
+        return d.weekday() >= 5
 
     def is_business_day(self, d: date) -> bool:
         if self.name == "NONE":
@@ -92,7 +91,6 @@ class CalendarRegistry:
     _BUILTIN_HOLIDAYS: dict[str, frozenset[date]] = {
         "NONE": frozenset(),
         "WEEKENDS": frozenset(),
-        # Representative fixed Indian / TARGET / US market holidays across 2024-2030
         "IN_FIMMDA": frozenset(
             {
                 date(y, 1, 26) for y in range(2020, 2036)
@@ -139,17 +137,14 @@ def _act_act_isda(start: date, end: date) -> Decimal:
         return Decimal((end - start).days) / denom
 
     total = Decimal("0")
-    # First partial year
     year_end = date(start.year + 1, 1, 1)
     denom_first = Decimal("366") if is_leap_year(start.year) else Decimal("365")
     total += Decimal((year_end - start).days) / denom_first
 
-    # Full intermediate years add exactly 1.0 each
     full_years = end.year - start.year - 1
     if full_years > 0:
         total += Decimal(full_years)
 
-    # Final partial year
     year_start = date(end.year, 1, 1)
     denom_last = Decimal("366") if is_leap_year(end.year) else Decimal("365")
     total += Decimal((end - year_start).days) / denom_last
@@ -168,7 +163,6 @@ def _act_act_icma(
         return _act_act_isda(start, end)
 
     if ref_start is None or ref_end is None:
-        # Construct notional regular reference period anchored at end
         months = 12 // frequency
         notional_start = add_months(end, -months, eom_rule=True)
         if start >= notional_start:
@@ -183,7 +177,6 @@ def _act_act_icma(
         period_days = (ref_end - ref_start).days
         return Decimal((end - start).days) / Decimal(frequency * period_days)
 
-    # Long stub / multi-period split using notional periods of 12/frequency months
     months = 12 // frequency
     anchor_eom = is_end_of_month(ref_end)
     total = Decimal("0")
