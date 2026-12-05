@@ -1,6 +1,6 @@
 # Yubi Engineering Campus Challenge — High-Precision Bond Pricing Engine
 
-**Problem Statement 1:** Deterministic, high-throughput fixed-income pricing engine supporting market data bootstrapping, complex term-sheet conventions, day-count fractions, cash-flow schedules, risk sensitivities, and price elasticity of demand.
+Problem Statement 1: Deterministic, high-throughput fixed-income pricing engine supporting market data bootstrapping, complex term-sheet conventions, day-count fractions, cash-flow schedules, risk sensitivities, and price elasticity of demand.
 
 ## Repository Architecture
 
@@ -28,13 +28,13 @@
 
 ## Architectural Execution Flow
 
-1. **Market Data & Bootstrapping (`curves.py`)**: Sequentially bootstraps discount factors $D(t)$ from T-bill/zero quotes and par bonds, fits a smooth Nelson-Siegel-Svensson curve, and supports parallel and triangular tent key-rate shocks.
-2. **Schedule & Convention Engine (`conventions.py`, `schedule.py`)**: Generates exact `Decimal` cash-flow schedules across `ACT/360`, `ACT/365F`, `ACT/ACT_ISDA`, `ACT/ACT_ICMA`, `30/360_US`, `30E/360`, and `30E/360_ISDA`, handling short/long stubs, EOM rules, holiday calendars, step-up coupons, principal amortization, capped/floored FRNs, and ex-dividend windows.
-3. **Dual-Precision Pricing & OAS (`pricing.py`)**:
+1. Market Data & Bootstrapping (`curves.py`): Sequentially bootstraps discount factors $D(t)$ from T-bill/zero quotes and par bonds, fits a smooth Nelson-Siegel-Svensson curve, and supports parallel and triangular tent key-rate shocks.
+2. Schedule & Convention Engine (`conventions.py`, `schedule.py`): Generates exact `Decimal` cash-flow schedules across `ACT/360`, `ACT/365F`, `ACT/ACT_ISDA`, `ACT/ACT_ICMA`, `30/360_US`, `30E/360`, and `30E/360_ISDA`, handling short/long stubs, EOM rules, holiday calendars, step-up coupons, principal amortization, capped/floored FRNs, and ex-dividend windows.
+3. Dual-Precision Pricing & OAS (`pricing.py`):
    - `ExactBondPricer`: 50-digit `Decimal` reference engine guaranteeing deterministic parity.
    - `VectorizedBatchPricer`: Packs heterogeneous schedules into contiguous `(N, max_cf)` Structure-of-Arrays (SoA) `float64` matrices for >750k–1M bonds/s pricing and >80k bonds/s batch YTM solving.
    - `BinomialOASPricer`: Calibrated Ho-Lee short-rate lattice for callable/putable bond pricing and OAS.
-4. **Risk & Demand Elasticity (`risk.py`, `elasticity.py`)**: Computes Duration, Convexity, DV01, KRD partition-of-unity sensitivities, and couples modified duration with Isoelastic, Logit Bookbuilding, and Order-Book Ladder demand curves for primary issuance clearing.
+4. Risk & Demand Elasticity (`risk.py`, `elasticity.py`): Computes Duration, Convexity, DV01, KRD partition-of-unity sensitivities, and couples modified duration with Isoelastic, Logit Bookbuilding, and Order-Book Ladder demand curves for primary issuance clearing.
 
 ## One-Command Execution Routine
 
