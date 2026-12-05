@@ -1,7 +1,7 @@
 **Submission Header:** Problem 1 – High-Precision Bond Pricing Engine  
 **Candidate Name:** Arsh Baktoo  
-**Institution & Roll Identifier:** VIT | 23BCE10430  
-**GitHub Repository Link:** (https://github.com/arsh-baktoo)  
+**Institution & Roll Identifier:** VIT Bhopal | 23BCE10430  
+**GitHub Repository Link:** https://github.com/arsh-baktoo/Yubi-assignment 
 **Target Commit Hash:** bf885af23a04b0a11e03b7659f8bcbcc59216915  
 
 ---
